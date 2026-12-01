@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import type { MouseEvent } from 'react';
 import { 
   Search, 
@@ -18,7 +18,12 @@ import {
   Moon
 } from 'lucide-react';
 import { RhythmController } from '@/src/components/RhythmController';
-import { TabViewer } from '@/src/components/TabViewer';
+// Lazy-load the PDF viewer (react-pdf / pdfjs / Tone make up most of the
+// bundle weight) so the archive list paints fast; the viewer chunk is
+// fetched only when a tab is actually opened.
+const TabViewer = lazy(() =>
+  import('@/src/components/TabViewer').then(m => ({ default: m.TabViewer }))
+);
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card } from '@/components/ui/card';
@@ -201,7 +206,11 @@ const INITIAL_TABS: Tab[] = [
 ];
 
 export default function App() {
-  const [firestoreTabs, setFirestoreTabs] = useState<Tab[]>([]);
+  // Start with the built-in archive so the list renders immediately;
+  // the Firestore snapshot replaces it when it arrives (it can take
+  // 10+ seconds on slow networks, and the list used to stay empty
+  // showing "0 TRACKS INDEXED" until then).
+  const [firestoreTabs, setFirestoreTabs] = useState<Tab[]>(INITIAL_TABS);
   const [localTabs, setLocalTabs] = useState<Tab[]>([]);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [searchQuery, setSearchQuery] = useState('');
@@ -590,10 +599,12 @@ export default function App() {
 
       <AnimatePresence>
         {activeTab && (
-          <TabViewer 
-            tab={activeTab} 
-            onClose={() => setActiveTab(null)} 
-          />
+          <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-background font-mono text-sm opacity-70">Loading viewer...</div>}>
+            <TabViewer 
+              tab={activeTab} 
+              onClose={() => setActiveTab(null)} 
+            />
+          </Suspense>
         )}
       </AnimatePresence>
     </div>
