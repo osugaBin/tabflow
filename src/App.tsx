@@ -206,11 +206,12 @@ const INITIAL_TABS: Tab[] = [
 ];
 
 export default function App() {
-  // Start with the built-in archive so the list renders immediately;
-  // the Firestore snapshot replaces it when it arrives (it can take
-  // 10+ seconds on slow networks, and the list used to stay empty
-  // showing "0 TRACKS INDEXED" until then).
-  const [firestoreTabs, setFirestoreTabs] = useState<Tab[]>(INITIAL_TABS);
+  // Remote (Firestore) tabs only. The displayed list merges these with
+  // the built-in archive (INITIAL_TABS, managed via the GitHub repo) —
+  // see the `tabs` memo below — so built-in songs render immediately
+  // without waiting for the snapshot, and repo-added songs always show
+  // even if Firestore is empty or unreachable.
+  const [firestoreTabs, setFirestoreTabs] = useState<Tab[]>([]);
   const [localTabs, setLocalTabs] = useState<Tab[]>([]);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [searchQuery, setSearchQuery] = useState('');
@@ -256,10 +257,10 @@ export default function App() {
         ...doc.data()
       })) as Tab[];
       
-      setFirestoreTabs(fetchedTabs.length > 0 ? fetchedTabs : INITIAL_TABS);
+      setFirestoreTabs(fetchedTabs);
     }, (error) => {
       console.error("Firestore Error:", error);
-      setFirestoreTabs(INITIAL_TABS); // Fallback
+      // Fallback is automatic: the built-in archive still shows.
     });
 
     return () => {
@@ -269,7 +270,14 @@ export default function App() {
     };
   }, []);
 
-  const tabs = useMemo(() => [...localTabs, ...firestoreTabs], [localTabs, firestoreTabs]);
+  // Merge by id: built-in archive (GitHub-managed) first, Firestore tabs
+  // override same-id entries and append their own, local session tabs on top.
+  const tabs = useMemo(() => {
+    const byId = new Map<string, Tab>();
+    INITIAL_TABS.forEach(t => byId.set(t.id, t));
+    firestoreTabs.forEach(t => byId.set(t.id, t));
+    return [...localTabs, ...byId.values()];
+  }, [localTabs, firestoreTabs]);
 
   useEffect(() => {
     localStorage.setItem('favs', JSON.stringify(favorites));
