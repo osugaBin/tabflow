@@ -27,6 +27,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { RhythmController } from './RhythmController';
 
 import { Tab, ScoreType } from '@/src/types';
+import { useLang } from '@/src/i18n';
 
 // Setup worker for PDF.js — bundle the worker with the app (served from the
 // same origin) instead of loading it from the unpkg CDN at runtime, which is
@@ -54,6 +55,7 @@ const REFERENCE_SECONDS = 300;
 const speedForBpmFallback = (bpm: number) => Math.round((bpm / 25) * 10) / 10;
 
 export function TabViewer({ tab, onClose }: TabViewerProps) {
+  const { t } = useLang();
   const { pdfUrl, title, scoreType } = tab;
   const [numPages, setNumPages] = useState<number | null>(null);
   const [pageNumber, setPageNumber] = useState(1);
@@ -185,7 +187,7 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
             <div className="border-l border-white/10 pl-4">
               <h2 className="text-xs md:text-sm font-black tracking-tight text-white uppercase truncate max-w-[120px] md:max-w-[200px]">{title}</h2>
               <p className="text-[8px] md:text-[9px] font-black uppercase text-primary tracking-widest leading-tight">
-                {isImage ? 'Image Score' : `Page ${pageNumber} of ${numPages || '?'}`}
+                {isImage ? t('imageScore') : t('pageOf', { page: pageNumber, total: numPages || '?' })}
               </p>
             </div>
           </div>
@@ -220,13 +222,13 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
           <div className="flex items-center gap-3 md:gap-4 border-r border-white/5 pr-4 md:pr-8 shrink-0">
             <div className="flex flex-col min-w-[50px] md:min-w-[60px]">
               <div className="flex items-center gap-2 mb-1">
-                <span className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-[0.2em]">Scroll Speed</span>
+                <span className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-[0.2em]">{t('scrollSpeed')}</span>
                 <button
                   onClick={() => setAutoSpeed(a => !a)}
-                  title={autoSpeed ? 'Auto: whole score scrolls in one song length (~5 min at 100 BPM, scaled by BPM and score length) — click for manual' : 'Manual scroll speed — click to return to auto (song length × BPM)'}
+                  title={autoSpeed ? t('autoTip') : t('manualTip')}
                   className={`text-[6px] md:text-[7px] font-black uppercase tracking-widest px-1.5 py-px rounded-full border transition-colors ${autoSpeed ? 'bg-primary/15 border-primary/30 text-primary' : 'bg-white/5 border-white/10 text-slate-500'}`}
                 >
-                  {autoSpeed ? 'BPM Auto' : 'Manual'}
+                  {autoSpeed ? t('bpmAuto') : t('manual')}
                 </button>
               </div>
               <div className="flex items-center gap-2">
@@ -277,7 +279,7 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
           {/* Rhythm Hub */}
           <div className="flex items-center gap-3 md:gap-6 shrink-0">
             <div className="flex flex-col">
-              <span className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Rhythm Engine</span>
+              <span className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">{t('rhythmEngine')}</span>
               <div className="flex items-center gap-2 md:gap-3">
                 <div className="flex items-center gap-1 md:gap-1.5 bg-background/80 px-1.5 md:px-2 py-0.5 md:py-1 rounded-lg border border-white/5">
                   <button 
@@ -331,7 +333,7 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
                 onClick={() => setShowRhythm(!showRhythm)}
               >
                 <Clock className={`w-3 h-3 md:w-3.5 md:h-3.5 ${showRhythm ? 'animate-spin-slow' : ''}`} />
-                <span className="hidden sm:inline">Controls</span>
+                <span className="hidden sm:inline">{t('controls')}</span>
               </Button>
             </div>
           </div>
@@ -378,7 +380,7 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
             <Document
               file={pdfUrl}
               onLoadSuccess={onDocumentLoadSuccess}
-              loading={<div className="h-[80vh] flex items-center justify-center font-mono opacity-50 text-white">Initializing Stream...</div>}
+              loading={<div className="h-[80vh] flex items-center justify-center font-mono opacity-50 text-white">{t('initializing')}</div>}
             >
               {Array.from(new Array(numPages), (el, index) => (
                 <div key={`page_${index + 1}`} className="mb-8 shadow-2xl rounded-sm overflow-hidden bg-white">
@@ -408,7 +410,7 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
             <ChevronLeft className="w-3 h-3" />
           </Button>
           <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest whitespace-nowrap">
-            Page {pageNumber} of {numPages || '?'}
+            {t('pageOf', { page: pageNumber, total: numPages || '?' })}
           </span>
           <Button 
             variant="ghost" 

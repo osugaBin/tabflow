@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { Badge } from '@/components/ui/badge';
+import { useLang } from '@/src/i18n';
 
 interface RhythmControllerProps {
   className?: string;
@@ -21,6 +22,7 @@ export function RhythmController({
   isPlaying: externalIsPlaying,
   setIsPlaying: externalSetIsPlaying
 }: RhythmControllerProps) {
+  const { t } = useLang();
   const [internalBpm, setInternalBpm] = useState(120);
   const [internalIsPlaying, setInternalIsPlaying] = useState(false);
   const [volume, setVolume] = useState(-10);
@@ -144,7 +146,7 @@ export function RhythmController({
             <div className={`absolute -inset-1 rounded-full bg-primary/20 blur-sm ${isPlaying ? 'animate-pulse' : 'hidden'}`} />
             <Music className="w-4 h-4 text-primary relative" />
           </div>
-          <h3 className="font-black text-[10px] uppercase tracking-[0.2em] text-white/40">Rhythm Engine</h3>
+          <h3 className="font-black text-[10px] uppercase tracking-[0.2em] text-white/40">{t('rhythmEngine')}</h3>
         </div>
         <div className="flex gap-1.5 bg-background/50 p-1 rounded-lg">
           {(['4/4', '3/4', 'Reggae', 'Rock'] as const).map((r) => (
@@ -175,7 +177,7 @@ export function RhythmController({
 
         <div className="flex-1 flex flex-col gap-2">
           <div className="flex justify-between items-center text-[10px] uppercase font-black tracking-widest text-slate-500">
-            <span>Tempo</span>
+            <span>{t('tempo')}</span>
             <div className="flex items-center gap-2">
               <button 
                 className="hover:text-primary transition-colors p-0.5 rounded hover:bg-white/5" 
@@ -217,7 +219,7 @@ export function RhythmController({
         <div className="w-20 hidden md:flex flex-col gap-2">
           <div className="flex items-center gap-2 text-[10px] uppercase font-black tracking-widest text-slate-500">
             <Volume2 className="w-3 h-3" />
-            <span>Vol</span>
+            <span>{t('vol')}</span>
           </div>
           <Slider 
             value={[volume]} 

@@ -52,6 +52,7 @@ import {
   SelectValue 
 } from '@/components/ui/select';
 import { Tab, Language, Style, TabType } from './types';
+import { useLang } from './i18n';
 import { motion, AnimatePresence } from 'motion/react';
 import { db, auth } from './lib/firebase';
 import { collection, addDoc, query, where, onSnapshot, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
@@ -206,6 +207,7 @@ const INITIAL_TABS: Tab[] = [
 ];
 
 export default function App() {
+  const { lang, setLang, t } = useLang();
   // Remote (Firestore) tabs only. The displayed list merges these with
   // the built-in archive (INITIAL_TABS, managed via the GitHub repo) —
   // see the `tabs` memo below — so built-in songs render immediately
@@ -363,7 +365,7 @@ export default function App() {
             </h1>
             <div className={`ml-2 px-2 py-0.5 rounded-full flex items-center gap-1.5 ${isOnline ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-500'}`}>
               <div className={`w-1.5 h-1.5 rounded-full ${isOnline ? 'bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]' : 'bg-red-500'}`} />
-              <span className="text-[10px] font-bold uppercase tracking-tighter opacity-80">{isOnline ? 'Dev-Sync Active' : 'Offline Mode'}</span>
+              <span className="text-[10px] font-bold uppercase tracking-tighter opacity-80">{isOnline ? t('syncActive') : t('offline')}</span>
             </div>
           </div>
 
@@ -371,7 +373,7 @@ export default function App() {
             <div className="relative group">
               <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
               <Input 
-                placeholder="Search songs, artists..." 
+                placeholder={t('searchPlaceholder')} 
                 className="pl-11 bg-muted/30 border-white/5 rounded-full h-10 text-sm focus-visible:ring-primary/50 focus-visible:bg-muted/50 transition-all font-medium"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -380,13 +382,25 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Language Toggle */}
+            <button
+              onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
+              className="flex items-center gap-1 px-2.5 h-9 rounded-xl text-[11px] font-black tracking-wide hover:bg-white/5 transition-colors"
+              title={lang === 'zh' ? 'Switch to English' : '切换到中文'}
+            >
+              <Globe className="w-4 h-4 text-slate-400" />
+              <span className={lang === 'zh' ? 'text-foreground' : 'text-slate-500'}>中</span>
+              <span className="text-slate-600">/</span>
+              <span className={lang === 'en' ? 'text-foreground' : 'text-slate-500'}>EN</span>
+            </button>
+
             {/* Theme Toggle */}
             <Button
               variant="ghost"
               size="icon"
               onClick={toggleTheme}
               className="rounded-xl"
-              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              title={theme === 'dark' ? t('toLight') : t('toDark')}
             >
               {theme === 'dark' ? (
                 <Sun className="w-5 h-5 text-amber-400" />
@@ -398,25 +412,25 @@ export default function App() {
             <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
               <DialogTrigger render={<Button size="sm" className="rounded-xl gap-2 font-bold bg-primary hover:bg-primary/90 text-white shadow-lg shadow-primary/20 transition-all hover:scale-105 active:scale-95" />}>
                 <Plus className="w-4 h-4" />
-                <span className="hidden sm:inline">Upload PDF</span>
+                <span className="hidden sm:inline">{t('uploadPdf')}</span>
               </DialogTrigger>
               <DialogContent className="sm:max-w-md">
                 <DialogHeader>
-                  <DialogTitle>Add New Tab</DialogTitle>
+                  <DialogTitle>{t('addNewTab')}</DialogTitle>
                 </DialogHeader>
                 <div className="grid gap-4 py-4 font-sans">
                   <Input 
-                    placeholder="Song Title" 
+                    placeholder={t('songTitle')} 
                     value={newTab.title || ''} 
                     onChange={e => setNewTab({...newTab, title: e.target.value})}
                   />
                   <Input 
-                    placeholder="Artist" 
+                    placeholder={t('artist')} 
                     value={newTab.artist || ''} 
                     onChange={e => setNewTab({...newTab, artist: e.target.value})}
                   />
                   <Input 
-                    placeholder="PDF URL (Github Raw link recommended)" 
+                    placeholder={t('pdfUrlPlaceholder')} 
                     value={newTab.pdfUrl || ''} 
                     onChange={e => setNewTab({...newTab, pdfUrl: e.target.value})}
                   />
@@ -424,7 +438,7 @@ export default function App() {
                   <div className="relative">
                     <div className="absolute inset-x-0 top-0 flex items-center gap-2 px-3 py-2 pointer-events-none">
                       <Separator className="flex-1 opacity-20" />
-                      <span className="text-[10px] font-black uppercase text-slate-500">OR</span>
+                      <span className="text-[10px] font-black uppercase text-slate-500">{t('or')}</span>
                       <Separator className="flex-1 opacity-20" />
                     </div>
                     <div className="pt-8 flex flex-col items-center justify-center p-6 border-2 border-dashed border-white/5 bg-white/5 rounded-2xl hover:border-primary/40 hover:bg-white/10 transition-all cursor-pointer relative">
@@ -447,21 +461,21 @@ export default function App() {
                         }}
                       />
                       <Plus className="w-8 h-8 text-primary/40 mb-2" />
-                      <p className="text-xs font-bold text-slate-400">Select PDF or Image</p>
-                      <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">Files stay local for this session</p>
+                      <p className="text-xs font-bold text-slate-400">{t('selectFile')}</p>
+                      <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-tighter">{t('filesLocal')}</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
                     <Select value={newTab.language} onValueChange={v => setNewTab({...newTab, language: v as Language})}>
-                      <SelectTrigger><SelectValue placeholder="Language" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder={t('language')} /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="Chinese">Chinese</SelectItem>
-                        <SelectItem value="English">English</SelectItem>
+                        <SelectItem value="Chinese">{t('langChinese')}</SelectItem>
+                        <SelectItem value="English">{t('langEnglish')}</SelectItem>
                       </SelectContent>
                     </Select>
                     <Select value={newTab.style} onValueChange={v => setNewTab({...newTab, style: v as Style})}>
-                      <SelectTrigger><SelectValue placeholder="Style" /></SelectTrigger>
+                      <SelectTrigger><SelectValue placeholder={t('style')} /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="Pop">Pop</SelectItem>
                         <SelectItem value="Rock">Rock</SelectItem>
@@ -471,13 +485,13 @@ export default function App() {
                     </Select>
                   </div>
                   <Select value={newTab.type} onValueChange={v => setNewTab({...newTab, type: v as TabType})}>
-                    <SelectTrigger><SelectValue placeholder="Type" /></SelectTrigger>
+                    <SelectTrigger><SelectValue placeholder={t('type')} /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="Guitar">Guitar Tab</SelectItem>
-                      <SelectItem value="Drum">Drum Tab</SelectItem>
+                      <SelectItem value="Guitar">{t('guitarTab')}</SelectItem>
+                      <SelectItem value="Drum">{t('drumTab')}</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Button onClick={handleAddTab} className="w-full">Save Tab</Button>
+                  <Button onClick={handleAddTab} className="w-full">{t('saveTab')}</Button>
                 </div>
               </DialogContent>
             </Dialog>
@@ -524,10 +538,10 @@ export default function App() {
         <main className="flex-1 p-4 md:p-8 flex flex-col gap-6 max-w-full overflow-hidden">
           <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
             <div>
-              <h2 className="text-3xl font-black tracking-tighter text-foreground">Your Archive</h2>
+              <h2 className="text-3xl font-black tracking-tighter text-foreground">{t('yourArchive')}</h2>
               <p className="text-muted-foreground font-mono text-[10px] uppercase tracking-[0.3em] mt-2 opacity-60 flex items-center gap-2">
                 <span className="w-1 h-1 bg-primary rounded-full" />
-                {filteredTabs.length} Tracks indexed / {selectedLanguage === 'All' ? 'Global' : selectedLanguage}
+                {t('tracksIndexed', { n: filteredTabs.length })} / {selectedLanguage === 'All' ? t('scopeGlobal') : selectedLanguage === 'Chinese' ? t('scopeChinese') : t('scopeEnglish')}
               </p>
             </div>
             
@@ -552,7 +566,7 @@ export default function App() {
                       <div className="space-y-3">
                         <div className="flex items-start justify-between">
                           <Badge variant="secondary" className="text-[9px] uppercase font-black tracking-widest h-5 px-2 bg-muted text-muted-foreground border-border">
-                            {tab.type}
+                            {tab.type === 'Guitar' ? t('typeGuitar') : tab.type === 'Drum' ? t('typeDrum') : tab.type}
                           </Badge>
                           <div className="flex gap-1">
                             <Button 
@@ -598,7 +612,7 @@ export default function App() {
             {filteredTabs.length === 0 && (
               <div className="col-span-full flex flex-col items-center justify-center py-24 opacity-20 select-none grayscale">
                  <Music2 className="w-16 h-16 mb-4 animate-pulse" />
-                 <p className="font-mono text-[10px] uppercase tracking-[0.3em]">Quiet in the Studio</p>
+                 <p className="font-mono text-[10px] uppercase tracking-[0.3em]">{t('quietStudio')}</p>
               </div>
             )}
           </div>
@@ -607,7 +621,7 @@ export default function App() {
 
       <AnimatePresence>
         {activeTab && (
-          <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-background font-mono text-sm opacity-70">Loading viewer...</div>}>
+          <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-background font-mono text-sm opacity-70">{t('loadingViewer')}</div>}>
             <TabViewer 
               tab={activeTab} 
               onClose={() => setActiveTab(null)} 
@@ -634,23 +648,24 @@ function SidebarContent({
   showOnlyFavorites: boolean,
   setShowOnlyFavorites: (v: boolean) => void
 }) {
+  const { t } = useLang();
   return (
     <ScrollArea className="flex-1 py-10 px-6">
       <div className="space-y-10">
         <div>
           <h4 className="text-[10px] uppercase font-black text-slate-500 tracking-[0.3em] mb-4 flex items-center gap-2 px-2">
-             Collections
+             {t('collections')}
           </h4>
           <div className="space-y-1">
             <SidebarLink 
               icon={Music2} 
-              label="Global Archive" 
+              label={t('globalArchive')} 
               active={selectedLanguage === 'All' && selectedStyle === 'All' && !showOnlyFavorites} 
               onClick={() => { setSelectedLanguage('All'); setSelectedStyle('All'); setShowOnlyFavorites(false); }} 
             />
             <SidebarLink 
               icon={Star} 
-              label="My Favorites" 
+              label={t('myFavorites')} 
               active={showOnlyFavorites} 
               onClick={() => setShowOnlyFavorites(true)} 
             />
@@ -659,17 +674,17 @@ function SidebarContent({
 
         <div>
           <h4 className="text-[10px] uppercase font-black text-slate-500 tracking-[0.3em] mb-4 flex items-center gap-2 px-2">
-             Languages
+             {t('languages')}
           </h4>
           <div className="space-y-1">
-            <SidebarLink icon={() => <span className="text-xs">🇺🇸</span>} label="English Tabs" active={selectedLanguage === 'English'} onClick={() => { setSelectedLanguage('English'); setShowOnlyFavorites(false); }} />
-            <SidebarLink icon={() => <span className="text-xs">🇨🇳</span>} label="中文谱库" active={selectedLanguage === 'Chinese'} onClick={() => { setSelectedLanguage('Chinese'); setShowOnlyFavorites(false); }} />
+            <SidebarLink icon={() => <span className="text-xs">🇺🇸</span>} label={t('englishTabs')} active={selectedLanguage === 'English'} onClick={() => { setSelectedLanguage('English'); setShowOnlyFavorites(false); }} />
+            <SidebarLink icon={() => <span className="text-xs">🇨🇳</span>} label={t('chineseTabs')} active={selectedLanguage === 'Chinese'} onClick={() => { setSelectedLanguage('Chinese'); setShowOnlyFavorites(false); }} />
           </div>
         </div>
 
         <div>
           <h4 className="text-[10px] uppercase font-black text-slate-500 tracking-[0.3em] mb-4 flex items-center gap-2 px-2">
-             Genres
+             {t('genres')}
           </h4>
           <div className="space-y-1 text-sm">
             <button onClick={() => { setSelectedStyle('Pop'); setShowOnlyFavorites(false); }} className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl transition-all ${selectedStyle === 'Pop' ? 'bg-blue-500/10 text-blue-500' : 'text-muted-foreground hover:bg-muted'}`}>
@@ -689,7 +704,7 @@ function SidebarContent({
 
         <div className="pt-10 border-t border-white/5">
           <Button variant="outline" className="w-full gap-2 text-[10px] font-black uppercase tracking-widest h-12 rounded-xl border-white/5 bg-white/5 hover:bg-white/10 transition-all opacity-60 hover:opacity-100" onClick={() => window.open('https://github.com', '_blank')}>
-            <Github className="w-4 h-4" /> Open GitHub
+            <Github className="w-4 h-4" /> {t('openGithub')}
           </Button>
         </div>
       </div>
