@@ -2,10 +2,9 @@ import { useState, useEffect, useRef } from 'react';
 import * as Tone from 'tone';
 import { Play, Square, Volume2, Music, ChevronUp, ChevronDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
-import { Badge } from '@/components/ui/badge';
 import { useLang } from '@/src/i18n';
+import { STEP_LABELS, stepVelocity } from '@/src/lib/metronome';
 
 interface RhythmControllerProps {
   className?: string;
@@ -15,9 +14,15 @@ interface RhythmControllerProps {
   setIsPlaying?: (playing: boolean) => void;
 }
 
-export function RhythmController({ 
-  className, 
-  bpm: externalBpm, 
+// Guitar-practice electronic metronome: Reggae One Drop on an
+// eighth-note grid (1 & 2 & 3 & 4 &). A single sine beep is the only
+// sound — steps differ only in velocity or silence (see
+// src/lib/metronome.ts). Timing runs on the Tone.Transport audio
+// clock with lookahead scheduling, so long playbacks do not drift;
+// the step highlight is synced to the audible beep via Tone.Draw.
+export function RhythmController({
+  className,
+  bpm: externalBpm,
   setBpm: externalSetBpm,
   isPlaying: externalIsPlaying,
   setIsPlaying: externalSetIsPlaying
@@ -26,89 +31,49 @@ export function RhythmController({
   const [internalBpm, setInternalBpm] = useState(120);
   const [internalIsPlaying, setInternalIsPlaying] = useState(false);
   const [volume, setVolume] = useState(-10);
-  const [currentRhythm, setCurrentRhythm] = useState<'4/4' | '3/4' | 'Reggae' | 'Rock'>('4/4');
+  const [skankOn, setSkankOn] = useState(() => localStorage.getItem('tabflow-skank') !== 'off');
+  const [currentStep, setCurrentStep] = useState(-1);
 
   const bpm = externalBpm !== undefined ? externalBpm : internalBpm;
   const setBpm = externalSetBpm !== undefined ? externalSetBpm : setInternalBpm;
   const isPlaying = externalIsPlaying !== undefined ? externalIsPlaying : internalIsPlaying;
   const setIsPlaying = externalSetIsPlaying !== undefined ? externalSetIsPlaying : setInternalIsPlaying;
 
-  const playerRef = useRef<Tone.Player | null>(null);
   const loopRef = useRef<Tone.Loop | null>(null);
+  const stepRef = useRef(0);
+  const skankRef = useRef(skankOn);
 
   useEffect(() => {
-    // Soft, warm woodblock-style sounds
-    const mainSynth = new Tone.MembraneSynth({
-      pitchDecay: 0.008,
-      octaves: 2,
-      envelope: {
-        attack: 0.001,
-        decay: 0.2,
-        sustain: 0,
-        release: 0.2
-      }
+    skankRef.current = skankOn;
+    localStorage.setItem('tabflow-skank', skankOn ? 'on' : 'off');
+  }, [skankOn]);
+
+  useEffect(() => {
+    // One electronic beep: a plain sine blip, always the same pitch.
+    const beep = new Tone.Synth({
+      oscillator: { type: 'sine' },
+      envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.05 }
     }).toDestination();
 
-    const subSynth = new Tone.MembraneSynth({
-      pitchDecay: 0.005,
-      octaves: 1,
-      envelope: {
-        attack: 0.001,
-        decay: 0.1,
-        sustain: 0,
-        release: 0.1
-      }
-    }).toDestination();
-
-    // Add a bit of lowpass for warmth
-    const filter = new Tone.Filter(2000, "lowpass").toDestination();
-    mainSynth.connect(filter);
-    subSynth.connect(filter);
+    Tone.Transport.timeSignature = 4;
 
     const loop = new Tone.Loop((time) => {
-      const beat = Tone.Transport.position.toString().split(':')[1];
-      
-      if (currentRhythm === '4/4') {
-        if (beat === '0') {
-          mainSynth.triggerAttackRelease("C3", "32n", time, 1.0);
-        } else {
-          subSynth.triggerAttackRelease("G2", "32n", time, 0.4);
-        }
-      } else if (currentRhythm === '3/4') {
-        if (beat === '0') {
-          mainSynth.triggerAttackRelease("C3", "32n", time, 1.0);
-        } else if (beat === '1' || beat === '2') {
-          subSynth.triggerAttackRelease("G2", "32n", time, 0.4);
-        }
-      } else if (currentRhythm === 'Reggae') {
-        // One drop: beat 1 (index 0) stays empty, the accent lands on
-        // beat 3 (index 2) with kick + rim layered, and beats 2 and 4
-        // get light chops. (The offbeat skank itself is eighth-note
-        // territory; this loop ticks quarters.)
-        if (beat === '2') {
-          mainSynth.triggerAttackRelease("C2", "16n", time, 0.9);
-          subSynth.triggerAttackRelease("C4", "32n", time, 0.35);
-        } else if (beat === '1' || beat === '3') {
-          subSynth.triggerAttackRelease("G2", "32n", time, 0.4);
-        }
-      } else if (currentRhythm === 'Rock') {
-        if (beat === '0' || beat === '2') {
-          mainSynth.triggerAttackRelease("C2", "16n", time, 0.8);
-        }
-        if (beat === '1' || beat === '3') {
-          subSynth.triggerAttackRelease("C4", "32n", time, 0.3);
-        }
+      const step = stepRef.current % 8;
+      stepRef.current += 1;
+      const velocity = stepVelocity(step, skankRef.current);
+      if (velocity > 0) {
+        beep.triggerAttackRelease('A5', 0.06, time, velocity);
       }
-    }, "4n");
+      // Highlight the step at the moment it sounds, not when scheduled.
+      Tone.getDraw().schedule(() => setCurrentStep(step), time);
+    }, '8n');
 
     loopRef.current = loop;
     return () => {
       loop.dispose();
-      mainSynth.dispose();
-      subSynth.dispose();
-      filter.dispose();
+      beep.dispose();
     };
-  }, [currentRhythm]);
+  }, []);
 
   useEffect(() => {
     Tone.Transport.bpm.value = bpm;
@@ -124,11 +89,14 @@ export function RhythmController({
         if (Tone.context.state !== 'running') {
           await Tone.start();
         }
+        stepRef.current = 0;
+        setCurrentStep(-1);
         Tone.Transport.start();
         loopRef.current?.start(0);
       } else {
         Tone.Transport.stop();
         loopRef.current?.stop();
+        setCurrentStep(-1);
       }
     };
     handlePlayback();
@@ -154,26 +122,54 @@ export function RhythmController({
             <Music className="w-4 h-4 text-primary relative" />
           </div>
           <h3 className="font-black text-[10px] uppercase tracking-[0.2em] text-white/40">{t('rhythmEngine')}</h3>
+          <span className="text-[9px] font-black uppercase tracking-widest text-slate-600">One Drop</span>
         </div>
-        <div className="flex gap-1.5 bg-background/50 p-1 rounded-lg">
-          {(['4/4', '3/4', 'Reggae', 'Rock'] as const).map((r) => (
-            <button 
-              key={r}
-              className={`px-2 py-1 rounded-md text-[9px] font-black tracking-widest uppercase transition-all ${
-                currentRhythm === r 
-                  ? 'bg-primary text-white shadow-lg shadow-primary/20 scale-105' 
-                  : 'text-slate-500 hover:text-slate-300'
-              }`}
-              onClick={() => setCurrentRhythm(r)}
+        <button
+          onClick={() => setSkankOn(v => !v)}
+          className={`px-2.5 py-1 rounded-lg text-[9px] font-black tracking-widest uppercase transition-all ${
+            skankOn
+              ? 'bg-primary text-white shadow-lg shadow-primary/20'
+              : 'bg-background/50 text-slate-500 hover:text-slate-300'
+          }`}
+          title={t('skank')}
+        >
+          {t('skank')} {skankOn ? 'ON' : 'OFF'}
+        </button>
+      </div>
+
+      {/* Eighth-note step grid: 1 & 2 & 3 & 4 & — the sounding step lights up. */}
+      <div className="flex items-stretch gap-1.5">
+        {STEP_LABELS.map((label, i) => {
+          const isBeat = i % 2 === 0;
+          const active = currentStep === i;
+          return (
+            <div
+              key={i}
+              className={`flex-1 flex flex-col items-center justify-center gap-1 rounded-lg border py-1.5 transition-all duration-75 ${
+                active
+                  ? 'bg-primary border-primary text-white shadow-lg shadow-primary/30 scale-105'
+                  : 'bg-background/50 border-white/5 ' + (isBeat ? 'text-slate-300' : 'text-slate-600')
+              } ${i === 0 && !active ? 'opacity-50' : ''}`}
             >
-              {r}
-            </button>
-          ))}
-        </div>
+              <span className={isBeat ? 'text-sm font-black font-mono leading-none' : 'text-[10px] font-bold font-mono leading-none'}>{label}</span>
+              <span className={`w-1 h-1 rounded-full ${
+                active
+                  ? 'bg-white'
+                  : i === 4
+                    ? 'bg-primary'
+                    : i === 2 || i === 6
+                      ? 'bg-slate-500'
+                      : !isBeat && skankOn
+                        ? 'bg-slate-600'
+                        : 'bg-transparent'
+              }`} />
+            </div>
+          );
+        })}
       </div>
 
       <div className="flex items-center gap-6">
-        <Button 
+        <Button
           variant={isPlaying ? "destructive" : "default"}
           size="icon"
           onClick={togglePlay}
@@ -186,15 +182,15 @@ export function RhythmController({
           <div className="flex justify-between items-center text-[10px] uppercase font-black tracking-widest text-slate-500">
             <span>{t('tempo')}</span>
             <div className="flex items-center gap-2">
-              <button 
-                className="hover:text-primary transition-colors p-0.5 rounded hover:bg-white/5" 
+              <button
+                className="hover:text-primary transition-colors p-0.5 rounded hover:bg-white/5"
                 onClick={() => adjustBpm(-1)}
               >
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
-              <input 
-                type="number" 
-                value={bpm} 
+              <input
+                type="number"
+                value={bpm}
                 onChange={(e) => setBpm(Number(e.target.value))}
                 onKeyDown={(e) => {
                   if (e.key === 'ArrowUp') adjustBpm(1);
@@ -202,8 +198,8 @@ export function RhythmController({
                 }}
                 className="w-10 h-6 bg-transparent border-none text-primary font-bold text-center p-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none focus:outline-none"
               />
-              <button 
-                className="hover:text-primary transition-colors p-0.5 rounded hover:bg-white/5" 
+              <button
+                className="hover:text-primary transition-colors p-0.5 rounded hover:bg-white/5"
                 onClick={() => adjustBpm(1)}
               >
                 <ChevronUp className="w-3.5 h-3.5" />
@@ -212,11 +208,11 @@ export function RhythmController({
             </div>
           </div>
           <div className="flex gap-3 items-center">
-            <Slider 
-              value={[bpm]} 
-              min={40} 
-              max={240} 
-              step={1} 
+            <Slider
+              value={[bpm]}
+              min={40}
+              max={240}
+              step={1}
               onValueChange={(v) => setBpm(v[0])}
               className="flex-1"
             />
@@ -228,11 +224,11 @@ export function RhythmController({
             <Volume2 className="w-3 h-3" />
             <span>{t('vol')}</span>
           </div>
-          <Slider 
-            value={[volume]} 
-            min={-40} 
-            max={0} 
-            step={1} 
+          <Slider
+            value={[volume]}
+            min={-40}
+            max={0}
+            step={1}
             onValueChange={(v) => setVolume(v[0])}
           />
         </div>

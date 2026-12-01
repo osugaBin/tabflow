@@ -56,6 +56,7 @@ const STRINGS = {
     controls: 'Controls',
     initializing: 'Initializing Stream...',
     tempo: 'Tempo',
+    skank: 'Skank',
     vol: 'Vol',
   },
   zh: {
@@ -108,6 +109,7 @@ const STRINGS = {
     controls: '控制',
     initializing: '正在加载…',
     tempo: '拍速',
+    skank: 'Skank 反拍',
     vol: '音量',
   },
 } as const;
