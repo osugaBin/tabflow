@@ -28,8 +28,13 @@ import { RhythmController } from './RhythmController';
 
 import { Tab, ScoreType } from '@/src/types';
 
-// Setup worker for PDF.js
-pdfjs.GlobalWorkerOptions.workerSrc = `//unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+// Setup worker for PDF.js — bundle the worker with the app (served from the
+// same origin) instead of loading it from the unpkg CDN at runtime, which is
+// unreliable on some networks and made every PDF fail with
+// "Failed to load PDF file." when the CDN was unreachable.
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+
+pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 interface TabViewerProps {
   tab: Tab;
