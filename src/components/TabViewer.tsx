@@ -41,10 +41,17 @@ interface TabViewerProps {
   onClose: () => void;
 }
 
-// Scroll speed follows the song tempo: speed is proportional to BPM,
-// anchored at the previous default feel — 100 BPM -> speed 4.
-// e.g. 60 BPM -> 2.4, 80 BPM -> 3.2, 120 BPM -> 4.8, 150 BPM -> 6.0.
-const speedForBpm = (bpm: number) => Math.round((bpm / 25) * 10) / 10;
+// Auto scroll model: the viewer should traverse the WHOLE score in
+// roughly one song length. Reference duration is 300 s at 100 BPM,
+// scaled by tempo (T = 300 * 100 / BPM). The required speed is then
+//   speed = scrollDistance / (2 * T)
+// because 1 SPD unit = 2 px/s in the scroll loop below. scrollDistance
+// is measured live from the rendered pages, so a dense one-page chord
+// sheet (short distance) crawls slowly — one page in ~5 minutes —
+// while a multi-page tab (long distance) automatically runs faster
+// to finish in the same song length.
+const REFERENCE_SECONDS = 300;
+const speedForBpmFallback = (bpm: number) => Math.round((bpm / 25) * 10) / 10;
 
 export function TabViewer({ tab, onClose }: TabViewerProps) {
   const { pdfUrl, title, scoreType } = tab;
@@ -54,18 +61,25 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isScrolling, setIsScrolling] = useState(false);
   const [bpm, setBpm] = useState(100);
-  const [scrollSpeed, setScrollSpeed] = useState(() => speedForBpm(100));
-  // Auto = scroll speed tracks BPM. Any manual scroll-speed adjustment
-  // switches to Manual; clicking the badge switches back to Auto.
+  const [scrollSpeed, setScrollSpeed] = useState(() => speedForBpmFallback(100));
+  // Auto = scroll speed is derived from song length + BPM (see model
+  // above). Any manual scroll-speed adjustment switches to Manual;
+  // clicking the badge switches back to Auto.
   const [autoSpeed, setAutoSpeed] = useState(true);
+  const [scrollDistance, setScrollDistance] = useState(0);
   const [showRhythm, setShowRhythm] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
 
   useEffect(() => {
-    if (autoSpeed) {
-      setScrollSpeed(speedForBpm(bpm));
+    if (!autoSpeed) return;
+    if (scrollDistance > 0) {
+      const targetSeconds = (REFERENCE_SECONDS * 100) / bpm;
+      const spd = scrollDistance / (2 * targetSeconds);
+      setScrollSpeed(Math.round(spd * 100) / 100);
+    } else {
+      setScrollSpeed(speedForBpmFallback(bpm));
     }
-  }, [bpm, autoSpeed]);
+  }, [bpm, autoSpeed, scrollDistance]);
 
   const adjustScrollSpeedManually = (update: (s: number) => number) => {
     setAutoSpeed(false);
@@ -109,6 +123,24 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
   useEffect(() => {
     scrollSpeedRef.current = scrollSpeed;
   }, [scrollSpeed]);
+
+  // Measure the real scrollable distance of the rendered score; pages
+  // render asynchronously, so re-measure on resize and periodically.
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return;
+    const measure = () =>
+      setScrollDistance(Math.max(0, vp.scrollHeight - vp.clientHeight));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(vp);
+    if (vp.firstElementChild) ro.observe(vp.firstElementChild);
+    const timer = window.setInterval(measure, 1000);
+    return () => {
+      ro.disconnect();
+      window.clearInterval(timer);
+    };
+  }, [numPages, scale, isFullScreen]);
 
   useEffect(() => {
     if (isScrolling) {
@@ -191,7 +223,7 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
                 <span className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-[0.2em]">Scroll Speed</span>
                 <button
                   onClick={() => setAutoSpeed(a => !a)}
-                  title={autoSpeed ? 'Scroll speed follows BPM — click to switch to manual' : 'Manual scroll speed — click to follow BPM again'}
+                  title={autoSpeed ? 'Auto: whole score scrolls in one song length (~5 min at 100 BPM, scaled by BPM and score length) — click for manual' : 'Manual scroll speed — click to return to auto (song length × BPM)'}
                   className={`text-[6px] md:text-[7px] font-black uppercase tracking-widest px-1.5 py-px rounded-full border transition-colors ${autoSpeed ? 'bg-primary/15 border-primary/30 text-primary' : 'bg-white/5 border-white/10 text-slate-500'}`}
                 >
                   {autoSpeed ? 'BPM Auto' : 'Manual'}
@@ -201,7 +233,7 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
                 <div className="flex items-center gap-1 bg-background/80 px-1.5 md:px-2 py-0.5 md:py-1 rounded-lg border border-white/5">
                   <button 
                     className="text-slate-400 hover:text-primary transition-colors"
-                    onClick={() => adjustScrollSpeedManually(s => Math.max(0, Math.round((s - 0.5) * 10) / 10))}
+                    onClick={() => adjustScrollSpeedManually(s => Math.max(0, Math.round((s - 0.1) * 100) / 100))}
                   >
                     <ChevronDown className="w-2.5 h-2.5 md:w-3.5 h-3.5" />
                   </button>
@@ -214,7 +246,7 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
                   />
                   <button 
                     className="text-slate-400 hover:text-primary transition-colors"
-                    onClick={() => adjustScrollSpeedManually(s => Math.min(200, Math.round((s + 0.5) * 10) / 10))}
+                    onClick={() => adjustScrollSpeedManually(s => Math.min(200, Math.round((s + 0.1) * 100) / 100))}
                   >
                     <ChevronUp className="w-2.5 h-2.5 md:w-3.5 h-3.5" />
                   </button>
