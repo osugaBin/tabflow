@@ -81,8 +81,15 @@ export function RhythmController({
           subSynth.triggerAttackRelease("G2", "32n", time, 0.4);
         }
       } else if (currentRhythm === 'Reggae') {
-        if (beat === '1' || beat === '3') {
-           mainSynth.triggerAttackRelease("G2", "16n", time, 0.6);
+        // One drop: beat 1 (index 0) stays empty, the accent lands on
+        // beat 3 (index 2) with kick + rim layered, and beats 2 and 4
+        // get light chops. (The offbeat skank itself is eighth-note
+        // territory; this loop ticks quarters.)
+        if (beat === '2') {
+          mainSynth.triggerAttackRelease("C2", "16n", time, 0.9);
+          subSynth.triggerAttackRelease("C4", "32n", time, 0.35);
+        } else if (beat === '1' || beat === '3') {
+          subSynth.triggerAttackRelease("G2", "32n", time, 0.4);
         }
       } else if (currentRhythm === 'Rock') {
         if (beat === '0' || beat === '2') {
