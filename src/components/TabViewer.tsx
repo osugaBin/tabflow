@@ -41,6 +41,11 @@ interface TabViewerProps {
   onClose: () => void;
 }
 
+// Scroll speed follows the song tempo: speed is proportional to BPM,
+// anchored at the previous default feel — 100 BPM -> speed 4.
+// e.g. 60 BPM -> 2.4, 80 BPM -> 3.2, 120 BPM -> 4.8, 150 BPM -> 6.0.
+const speedForBpm = (bpm: number) => Math.round((bpm / 25) * 10) / 10;
+
 export function TabViewer({ tab, onClose }: TabViewerProps) {
   const { pdfUrl, title, scoreType } = tab;
   const [numPages, setNumPages] = useState<number | null>(null);
@@ -48,10 +53,24 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
   const [scale, setScale] = useState(1);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isScrolling, setIsScrolling] = useState(false);
-  const [scrollSpeed, setScrollSpeed] = useState(4); // pixels per interval (adjusted for ~3 mins/page)
-  const [showRhythm, setShowRhythm] = useState(false);
   const [bpm, setBpm] = useState(100);
+  const [scrollSpeed, setScrollSpeed] = useState(() => speedForBpm(100));
+  // Auto = scroll speed tracks BPM. Any manual scroll-speed adjustment
+  // switches to Manual; clicking the badge switches back to Auto.
+  const [autoSpeed, setAutoSpeed] = useState(true);
+  const [showRhythm, setShowRhythm] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
+
+  useEffect(() => {
+    if (autoSpeed) {
+      setScrollSpeed(speedForBpm(bpm));
+    }
+  }, [bpm, autoSpeed]);
+
+  const adjustScrollSpeedManually = (update: (s: number) => number) => {
+    setAutoSpeed(false);
+    setScrollSpeed(update);
+  };
   
   useEffect(() => {
     const isSmallScreen = window.innerWidth < 1024;
@@ -168,24 +187,34 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
           {/* Scroll Section */}
           <div className="flex items-center gap-3 md:gap-4 border-r border-white/5 pr-4 md:pr-8 shrink-0">
             <div className="flex flex-col min-w-[50px] md:min-w-[60px]">
-              <span className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-[0.2em] mb-1">Scroll Speed</span>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-[7px] md:text-[8px] font-black text-slate-500 uppercase tracking-[0.2em]">Scroll Speed</span>
+                <button
+                  onClick={() => setAutoSpeed(a => !a)}
+                  title={autoSpeed ? 'Scroll speed follows BPM — click to switch to manual' : 'Manual scroll speed — click to follow BPM again'}
+                  className={`text-[6px] md:text-[7px] font-black uppercase tracking-widest px-1.5 py-px rounded-full border transition-colors ${autoSpeed ? 'bg-primary/15 border-primary/30 text-primary' : 'bg-white/5 border-white/10 text-slate-500'}`}
+                >
+                  {autoSpeed ? 'BPM Auto' : 'Manual'}
+                </button>
+              </div>
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1 bg-background/80 px-1.5 md:px-2 py-0.5 md:py-1 rounded-lg border border-white/5">
                   <button 
                     className="text-slate-400 hover:text-primary transition-colors"
-                    onClick={() => setScrollSpeed(s => Math.max(0, s - 1))}
+                    onClick={() => adjustScrollSpeedManually(s => Math.max(0, Math.round((s - 0.5) * 10) / 10))}
                   >
                     <ChevronDown className="w-2.5 h-2.5 md:w-3.5 h-3.5" />
                   </button>
                   <input 
                     type="number"
+                    step="0.1"
                     value={scrollSpeed}
-                    onChange={(e) => setScrollSpeed(Math.min(200, Math.max(0, parseInt(e.target.value) || 0)))}
+                    onChange={(e) => { const v = parseFloat(e.target.value); if (!isNaN(v)) adjustScrollSpeedManually(() => Math.min(200, Math.max(0, v))); }}
                     className="bg-transparent text-[10px] md:text-xs font-mono font-black text-white w-6 md:w-8 text-center outline-none border-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                   <button 
                     className="text-slate-400 hover:text-primary transition-colors"
-                    onClick={() => setScrollSpeed(s => Math.min(200, s + 1))}
+                    onClick={() => adjustScrollSpeedManually(s => Math.min(200, Math.round((s + 0.5) * 10) / 10))}
                   >
                     <ChevronUp className="w-2.5 h-2.5 md:w-3.5 h-3.5" />
                   </button>
@@ -195,8 +224,9 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
                   <Slider 
                     value={[scrollSpeed]} 
                     min={0} 
-                    max={200} 
-                    onValueChange={(v) => setScrollSpeed(v[0])}
+                    max={20} 
+                    step={0.1}
+                    onValueChange={(v) => adjustScrollSpeedManually(() => v[0])}
                     className="h-1"
                   />
                 </div>
