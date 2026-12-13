@@ -155,6 +155,18 @@ const INITIAL_TABS: Tab[] = [
     createdAt: new Date().toISOString(),
     userId: 'default'
   },
+  {
+    id: 'en-9',
+    title: "Don't Worry, Be Happy Tonight",
+    artist: 'Unknown',
+    language: 'English',
+    style: 'Pop',
+    type: 'Guitar',
+    scoreType: 'PDF',
+    pdfUrl: '/pdfs/EN/Dont Worry Be Happy Tonight.pdf',
+    createdAt: new Date().toISOString(),
+    userId: 'default'
+  },
   // Chinese Songs
   {
     id: 'cn-1',
