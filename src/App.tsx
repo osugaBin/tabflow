@@ -175,7 +175,7 @@ const INITIAL_TABS: Tab[] = [
     style: 'Pop',
     type: 'Guitar',
     scoreType: 'PDF',
-    pdfUrl: '/pdfs/EN/One More Year With You.pdf',
+    pdfUrl: '/pdfs/EN/One More Year With You.pdf?v=20261222',
     durationSeconds: 186,
     bpm: 112,
     createdAt: new Date().toISOString(),
