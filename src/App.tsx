@@ -307,6 +307,32 @@ export default function App() {
     return [...localTabs, ...byId.values()];
   }, [localTabs, firestoreTabs]);
 
+  // Per-song URLs: /onemoreyearwithyou opens that sheet directly,
+  // closing returns to /. Slug is the title lowercased, alphanumerics
+  // (and CJK) only, so links stay short and stable.
+  const slugify = (title: string) =>
+    title.toLowerCase().replace(/[^a-z0-9\u4e00-\u9fff]+/g, '');
+  const openTab = (tab: Tab) => {
+    setActiveTab(tab);
+    window.history.pushState(null, '', '/' + slugify(tab.title));
+  };
+  const closeTab = () => {
+    setActiveTab(null);
+    window.history.pushState(null, '', '/');
+  };
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const slug = decodeURIComponent(window.location.pathname.replace(/^\/+|\/+$/g, ''));
+      if (!slug) { setActiveTab(null); return; }
+      const match = tabs.find(t => slugify(t.title) === slug.toLowerCase());
+      if (match) setActiveTab(match);
+    };
+    syncFromUrl();
+    window.addEventListener('popstate', syncFromUrl);
+    return () => window.removeEventListener('popstate', syncFromUrl);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tabs.length]);
+
   useEffect(() => {
     localStorage.setItem('favs', JSON.stringify(favorites));
   }, [favorites]);
@@ -586,7 +612,7 @@ export default function App() {
                 >
                   <Card 
                     className="group relative overflow-hidden h-52 border-white/5 hover:border-primary/40 cursor-pointer transition-all duration-300 hover:shadow-2xl hover:shadow-primary/5 hover:-translate-y-1 bg-card/30 backdrop-blur-xl"
-                    onClick={() => setActiveTab(tab)}
+                    onClick={() => openTab(tab)}
                   >
                     <div className="p-6 flex flex-col h-full justify-between relative z-10">
                       <div className="space-y-3">
@@ -650,7 +676,7 @@ export default function App() {
           <Suspense fallback={<div className="fixed inset-0 z-50 flex items-center justify-center bg-background font-mono text-sm opacity-70">{t('loadingViewer')}</div>}>
             <TabViewer 
               tab={activeTab} 
-              onClose={() => setActiveTab(null)} 
+              onClose={closeTab} 
             />
           </Suspense>
         )}
