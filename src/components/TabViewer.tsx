@@ -43,8 +43,10 @@ interface TabViewerProps {
 }
 
 // Auto scroll model: the viewer should traverse the WHOLE score in
-// roughly one song length. Reference duration is 300 s at 100 BPM,
-// scaled by tempo (T = 300 * 100 / BPM). The required speed is then
+// roughly one song length. Reference duration is the song's own
+// durationSeconds at its own bpm when the tab provides them (e.g. a
+// 3-minute song scrolls the full score in ~3 minutes), otherwise
+// 300 s at 100 BPM; scaled by tempo (T = duration * songBpm / BPM). The required speed is then
 //   speed = scrollDistance / (2 * T)
 // because 1 SPD unit = 2 px/s in the scroll loop below. scrollDistance
 // is measured live from the rendered pages, so a dense one-page chord
@@ -62,8 +64,10 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
   const [scale, setScale] = useState(1);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const [isScrolling, setIsScrolling] = useState(false);
-  const [bpm, setBpm] = useState(100);
-  const [scrollSpeed, setScrollSpeed] = useState(() => speedForBpmFallback(100));
+  const songBpm = tab.bpm ?? 100;
+  const songSeconds = tab.durationSeconds ?? REFERENCE_SECONDS;
+  const [bpm, setBpm] = useState(songBpm);
+  const [scrollSpeed, setScrollSpeed] = useState(() => speedForBpmFallback(songBpm));
   // Auto = scroll speed is derived from song length + BPM (see model
   // above). Any manual scroll-speed adjustment switches to Manual;
   // clicking the badge switches back to Auto.
@@ -75,13 +79,13 @@ export function TabViewer({ tab, onClose }: TabViewerProps) {
   useEffect(() => {
     if (!autoSpeed) return;
     if (scrollDistance > 0) {
-      const targetSeconds = (REFERENCE_SECONDS * 100) / bpm;
+      const targetSeconds = (songSeconds * songBpm) / bpm;
       const spd = scrollDistance / (2 * targetSeconds);
       setScrollSpeed(Math.round(spd * 100) / 100);
     } else {
       setScrollSpeed(speedForBpmFallback(bpm));
     }
-  }, [bpm, autoSpeed, scrollDistance]);
+  }, [bpm, autoSpeed, scrollDistance, songSeconds, songBpm]);
 
   const adjustScrollSpeedManually = (update: (s: number) => number) => {
     setAutoSpeed(false);

@@ -167,6 +167,20 @@ const INITIAL_TABS: Tab[] = [
     createdAt: new Date().toISOString(),
     userId: 'default'
   },
+  {
+    id: 'en-10',
+    title: 'One More Year With You',
+    artist: 'ROCK & ROAR FESTIVAL',
+    language: 'English',
+    style: 'Pop',
+    type: 'Guitar',
+    scoreType: 'PDF',
+    pdfUrl: '/pdfs/EN/One More Year With You.pdf',
+    durationSeconds: 186,
+    bpm: 112,
+    createdAt: new Date().toISOString(),
+    userId: 'default'
+  },
   // Chinese Songs
   {
     id: 'cn-1',

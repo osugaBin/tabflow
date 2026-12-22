@@ -12,6 +12,10 @@ export interface Tab {
   type: TabType;
   scoreType: ScoreType;
   pdfUrl: string;
+  // Optional song length / tempo: auto-scroll traverses the whole
+  // score in about durationSeconds at bpm, adapting speed per song.
+  durationSeconds?: number;
+  bpm?: number;
   createdAt: string;
   userId: string;
 }
